@@ -1,5 +1,5 @@
 import { createApp } from './app.js';
-import { createPool } from './database.js';
+import { checkDatabase, createPool } from './repositories/database.js';
 
 const port = Number(process.env.PORT || 3000);
 const host = process.env.HOST || '127.0.0.1';
@@ -10,7 +10,7 @@ const db = createPool();
 
 db.on('error', (error) => console.error('Database connection lost.', error.code ?? error.name));
 try {
-  await db.query('SELECT id FROM users LIMIT 0');
+  await checkDatabase(db);
 } catch (error) {
   console.error('Could not open the Sweety database. Check DATABASE_URL and run npm run db:migrate.');
   await db.end();

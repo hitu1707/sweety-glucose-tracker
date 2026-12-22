@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { createPool } from './database.js';
+import { createPool } from './repositories/database.js';
 
 const pool = createPool();
 try {

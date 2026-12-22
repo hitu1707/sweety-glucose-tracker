@@ -12,6 +12,18 @@ Sweety is a blood glucose log built with React, Express, and PostgreSQL. Create 
 
 The frontend and backend have their own `package.json` files. For local Node.js development, install both from the repository root with `npm ci`. They share the root `.env` file.
 
+### Backend architecture
+
+Express requests flow through three layers.
+
+| Layer | Responsibility |
+| --- | --- |
+| [Controllers](backend/src/controllers/) | Route requests, read and set cookies, and send HTTP responses. |
+| [Services](backend/src/services/) | Validate inputs, manage login and session rules, enforce reading limits, and choose report date ranges. |
+| [Repositories](backend/src/repositories/) | Run PostgreSQL queries and transactions. |
+
+When a reading is edited, the service checks ownership, slot availability, and the daily limit inside one repository transaction. The repository locks that user's row so the checks and update stay consistent when requests overlap.
+
 ## Get the code
 
 ```sh

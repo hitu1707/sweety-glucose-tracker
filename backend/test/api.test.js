@@ -74,7 +74,10 @@ after(async () => {
 });
 
 test('registration hashes the password, login normalizes email, and logout revokes the session', async () => {
-  const { rows: [account] } = await db.query('SELECT email, password_hash FROM users WHERE name = $1', ['Alex Rao']);
+  const { rows: [account] } = await db.query(
+    'SELECT id, name, email, password_hash FROM users WHERE name = $1',
+    ['Alex Rao'],
+  );
   assert.equal(account.email, 'alex@example.com');
   assert.notEqual(account.password_hash, password);
   assert.ok(await bcrypt.compare(password, account.password_hash));
@@ -86,12 +89,16 @@ test('registration hashes the password, login normalizes email, and logout revok
   assert.equal((await request('POST', '/auth/login', { body: { email: account.email, password: 'incorrect' } })).status, 401);
   const login = await request('POST', '/auth/login', { body: { email: ' ALEX@example.com ', password } });
   assert.equal(login.status, 200);
-  assert.equal(login.json.user.email, account.email);
-  assert.equal(login.json.user.password_hash, undefined);
+  assert.deepEqual(login.json.user, { id: account.id, name: account.name, email: account.email });
   assert.match(login.setCookie, /HttpOnly/);
   assert.match(login.setCookie, /SameSite=Strict/);
 
-  const cookie = login.setCookie.split(';')[0];
+  const firstCookie = login.setCookie.split(';')[0];
+  const renewed = await request('POST', '/auth/login', { cookie: firstCookie, body: { email: account.email, password } });
+  assert.equal(renewed.status, 200);
+  assert.equal((await request('GET', '/auth/me', { cookie: firstCookie })).status, 401);
+
+  const cookie = renewed.setCookie.split(';')[0];
   assert.equal((await request('GET', '/auth/me', { cookie })).status, 200);
   assert.equal((await request('POST', '/auth/logout', { cookie, body: {} })).status, 204);
   assert.equal((await request('GET', '/auth/me', { cookie })).status, 401);
