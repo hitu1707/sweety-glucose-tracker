@@ -1,8 +1,10 @@
 import pg from 'pg';
 import { readDatabaseConfig } from '../config.js';
 
-export function createPool() {
-  const pool = new pg.Pool(readDatabaseConfig());
+export function createPool({ limitStatements = false } = {}) {
+  const config = readDatabaseConfig();
+  if (limitStatements) config.onConnect = (client) => client.query("SET statement_timeout = '10s'");
+  const pool = new pg.Pool(config);
   pool.on('error', () => console.error('Database connection lost.'));
   return pool;
 }

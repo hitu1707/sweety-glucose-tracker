@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import cookieParser from 'cookie-parser';
 import express from 'express';
@@ -7,6 +8,7 @@ import { createAuthController } from './controllers/auth-controller.js';
 import { createReadingController } from './controllers/reading-controller.js';
 import { logFailure, sendError } from './http-errors.js';
 import { restrictOrigin } from './origin.js';
+import { createRequestLimit } from './rate-limits.js';
 import { createAuthRepository } from './repositories/auth-repository.js';
 import { createReadingRepository } from './repositories/reading-repository.js';
 import { createAuthService } from './services/auth-service.js';
@@ -21,7 +23,9 @@ const serviceStatus = {
   conflict: 409,
 };
 
-export function createApp({ db, appOrigin, trustedProxies = [], clock = () => new Date() }) {
+const builtFrontend = fileURLToPath(new URL('../../frontend/dist/', import.meta.url));
+
+export function createApp({ db, appOrigin, trustedProxies = [], clock = () => new Date(), frontendDir = builtFrontend }) {
   const app = express();
   app.set('env', process.env.NODE_ENV || 'production');
   app.disable('x-powered-by');
@@ -50,6 +54,7 @@ export function createApp({ db, appOrigin, trustedProxies = [], clock = () => ne
     next();
   });
   api.use(restrictOrigin(appOrigin));
+  api.use(createRequestLimit(240, 60_000));
   api.use((req, res, next) => {
     // HTML forms from other origins cannot submit JSON or make PATCH/DELETE requests.
     if (['POST', 'PATCH'].includes(req.method) && !req.is('application/json')) {
@@ -57,12 +62,14 @@ export function createApp({ db, appOrigin, trustedProxies = [], clock = () => ne
     }
     next();
   });
-  api.use(express.json({ limit: '16kb' }), cookieParser());
+  api.use(express.json({ limit: '16kb', inflate: false }), cookieParser());
   api.use('/auth', authController.router);
-  api.use(authController.requireUser, createReadingController(readings));
+  api.use(authController.requireUser, createRequestLimit(60, 60_000, { bucket: (req) => `account:${req.user.id}` }),
+    createReadingController(readings));
   api.use((req, res) => sendError(req, res, 404, 'Endpoint not found.'));
   app.use('/api', api);
-  app.use(express.static(fileURLToPath(new URL('../../frontend/dist/', import.meta.url))));
+  app.get(['/', '/index.html'], (req, res) => res.sendFile('index.html', { root: frontendDir }));
+  app.use('/assets', express.static(join(frontendDir, 'assets'), { dotfiles: 'ignore', index: false, redirect: false }));
   app.use((req, res) => sendError(req, res, 404, 'Page not found.'));
 
   app.use((error, req, res, next) => {
@@ -76,8 +83,10 @@ export function createApp({ db, appOrigin, trustedProxies = [], clock = () => ne
     if (error.type === 'entity.parse.failed') return sendError(req, res, 400, 'Invalid JSON.');
     if (error.type === 'entity.too.large') return sendError(req, res, 413, 'Request is too large.');
     if (error.status === 400) return sendError(req, res, 400, 'Invalid request.');
+    if (error.status === 404) return sendError(req, res, 404, 'Page not found.');
     if (error.status === 415) return sendError(req, res, 415, 'Unsupported request format.');
     logFailure('request_failed', error, req);
+    if (error.code === '57014') return sendError(req, res, 503, 'Service is busy. Please try again.');
     return sendError(req, res, 500, 'Something went wrong. Please try again.');
   });
   return app;

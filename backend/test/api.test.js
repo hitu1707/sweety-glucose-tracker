@@ -34,6 +34,7 @@ async function request(method, path, { body, cookie, timeZone = 'UTC' } = {}) {
     json: response.status === 204 ? undefined : await response.json(),
     setCookie: response.headers.get('set-cookie'),
     correlationId: response.headers.get('x-correlation-id'),
+    rateLimitPolicy: response.headers.get('ratelimit-policy'),
   };
 }
 
@@ -41,6 +42,7 @@ async function makeAccount(name, email) {
   const registration = await request('POST', '/auth/register', { body: { name, email, password } });
   assert.equal(registration.status, 204);
   assert.equal(registration.json, undefined);
+  assert.match(registration.rateLimitPolicy, /^10;w=3600$/);
   const response = await request('POST', '/auth/login', { body: { email, password } });
   assert.equal(response.status, 200);
   return response.setCookie.split(';')[0];
@@ -64,6 +66,8 @@ async function startApp() {
 before(async () => {
   await admin.query(`CREATE SCHEMA ${schema}`);
   await db.query(await readFile(new URL('../src/schema.sql', import.meta.url), 'utf8'));
+  const { rows: [initial] } = await db.query('SELECT count(*)::integer AS users FROM users');
+  assert.equal(initial.users, 0);
   await startApp();
   alex = await makeAccount('Alex Rao', 'Alex@example.com');
   sam = await makeAccount('Sam Chen', 'sam@example.com');
@@ -192,6 +196,7 @@ test('reading edits, deletes and reports stay scoped to the signed-in user', asy
   assert.deepEqual((await report(sam, 'daily')).json.readings.map(({ value }) => value), [80]);
   const scoped = await request('GET', `/reports?date=${date}&userId=${samId}`, { cookie: alex });
   assert.deepEqual(scoped.json.readings, [reading]);
+  assert.match(scoped.rateLimitPolicy, /^60;w=60$/);
   assert.deepEqual((await report(sam, 'month-to-date')).json.stats, { count: 1, highest: 80, lowest: 80, average: 80 });
   assert.deepEqual((await request('PATCH', path, { cookie: alex, body: changes })).json.reading, { id: reading.id, ...changes });
   assert.equal((await report(alex, 'daily')).json.stats.count, 0);

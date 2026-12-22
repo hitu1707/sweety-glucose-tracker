@@ -7,7 +7,7 @@ import { checkDatabase, createPool } from './repositories/database.js';
 let db;
 
 try {
-  db = createPool();
+  db = createPool({ limitStatements: true });
   const { host, port, appOrigin, trustedProxies } = readServerConfig();
   await checkDatabase(db);
   const server = createApp({ db, appOrigin, trustedProxies }).listen(port, host);

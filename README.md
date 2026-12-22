@@ -154,7 +154,9 @@ The included Compose file is a local development stack. For deployment, use the 
 - If you use a reverse proxy, set `TRUSTED_PROXIES` to its exact IP addresses or CIDRs. Configure the ingress to control forwarded headers. Rate limits are per IP and process, so deployments with multiple app replicas need a shared limit at the ingress. [Express proxy guidance](https://expressjs.com/en/guide/behind-proxies/)
 - Run `npm run db:migrate` before a manual deployment. The production container runs the migration before it starts the API.
 
-Login allows five attempts per IP per minute and at most ten failed or in-progress attempts per normalized email per 15 minutes. Signup and account deletion share a separate limit of 30 attempts per IP per 15 minutes. Account deletion also limits password checks per signed-in account. Password reset and OTP endpoints are outside the current app.
+The API limits work to 240 requests per IP per minute before JSON parsing and 60 reading or report requests per signed-in account per minute. Signup allows ten requests per IP per hour. Login allows five attempts per IP per minute and at most ten failed or in-progress attempts per normalized email per 15 minutes. Account deletion limits password checks per IP and signed-in account. Password reset and OTP endpoints are outside the current app.
+
+API connections have a 10-second PostgreSQL statement timeout. The schema migration uses a separate pool. The server publishes the app shell and compiled `/assets` only.
 
 The `__Host-sweety_session` cookie uses a versioned session token. Upgrading from the old cookie requires users to sign in again. [Critical-path security audit](docs/security-audit.md)
 

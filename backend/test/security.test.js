@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
+import { mkdir, mkdtemp, rmdir, unlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { createApp } from '../src/app.js';
 import { readDatabaseConfig, readServerConfig } from '../src/config.js';
@@ -112,4 +115,55 @@ test('unexpected errors return a generic reply and log only safe details with it
   assert.ok(!log.includes(marker));
   assert.equal(JSON.parse(log).correlationId, correlationId);
   assert.equal(JSON.parse(log).code, 'XX000');
+});
+
+test('the API budget applies before auth and malformed session tokens never reach PostgreSQL', async (t) => {
+  let queries = 0;
+  const db = { async query() { queries++; throw new Error('Unexpected database access'); } };
+  const base = await startApp(t, { db });
+  const response = await fetch(`${base}/api/reports`, {
+    headers: { Cookie: '__Host-sweety_session=invalid-format' },
+  });
+  assert.equal(response.status, 401);
+  assert.match(response.headers.get('ratelimit-policy'), /^240;w=60$/);
+  assert.equal(queries, 0);
+
+  const compressed = await fetch(`${base}/api/auth/register`, {
+    method: 'POST', headers: { Origin: base, 'Content-Type': 'application/json', 'Content-Encoding': 'gzip' }, body: '{}',
+  });
+  assert.equal(compressed.status, 415);
+  assert.equal(queries, 0);
+});
+
+test('HTTP serves the app and built assets while keeping other build files private', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'sweety-public-test-'));
+  const assets = join(directory, 'assets');
+  await mkdir(assets);
+  const files = [join(directory, 'index.html'), join(assets, 'app.js'), join(directory, 'notes.txt'), join(assets, '.draft')];
+  await Promise.all(files.map((file) => writeFile(file, 'Synthetic fixture')));
+  t.after(async () => {
+    await Promise.all(files.map((file) => unlink(file)));
+    await rmdir(assets);
+    await rmdir(directory);
+  });
+  const base = await startApp(t, { db: {}, frontendDir: directory });
+
+  assert.equal((await fetch(`${base}/`)).status, 200);
+  assert.equal((await fetch(`${base}/assets/app.js`)).status, 200);
+  assert.equal((await fetch(`${base}/notes.txt`)).status, 404);
+  assert.equal((await fetch(`${base}/assets/.draft`)).status, 404);
+});
+
+test('a database statement timeout returns a generic service-busy response', async (t) => {
+  const db = { async query() { throw Object.assign(new Error('Synthetic statement timeout'), { code: '57014' }); } };
+  t.mock.method(console, 'error', () => {});
+  const base = await startApp(t, { db });
+  const response = await fetch(`${base}/api/auth/login`, {
+    method: 'POST', headers: { Origin: base, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'testing@example.test', password: randomUUID() }),
+  });
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), {
+    error: 'Service is busy. Please try again.', correlationId: response.headers.get('x-correlation-id'),
+  });
 });
