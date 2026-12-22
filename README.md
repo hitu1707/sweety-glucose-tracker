@@ -1,0 +1,103 @@
+# Sweety
+
+Sweety is a blood glucose log built with React, Express, and PostgreSQL. Create an account, log in, and record one reading per time slot for up to four readings a day. The dashboard shows daily, month-to-date, and previous-month reports for the selected date.
+
+## Run locally
+
+You’ll need Node.js 22.12+ on the 22.x line or Node.js 24+, and a PostgreSQL database. The included Docker Compose service starts PostgreSQL 17 on `127.0.0.1:5432`.
+
+```sh
+git clone https://github.com/hitu1707/sweety-glucose-tracker.git
+cd sweety-glucose-tracker
+```
+
+```powershell
+npm ci
+Copy-Item .env.example .env
+docker compose up -d db
+```
+
+On macOS or Linux, use `cp .env.example .env`. If you already have PostgreSQL, create a database and set `DATABASE_URL` and `TEST_DATABASE_URL` in `.env` for that instance. The database role needs permission to create the app tables and the isolated test schema.
+
+Once PostgreSQL is ready, apply the schema.
+
+```sh
+npm run db:migrate
+```
+
+### Run the server and client separately
+
+Run each command in a separate terminal from the project directory.
+
+| Terminal | Command | Default URL |
+| --- | --- | --- |
+| Express API | `npm run dev:api` | `http://127.0.0.1:3000` |
+| React client | `npm run dev` | `http://localhost:5173` |
+
+Open the URL printed by Vite. Vite proxies API requests to the Express port in `.env`.
+
+### Run the built app
+
+Express can also serve the built React client and API from one address.
+
+```sh
+npm run build
+npm start
+```
+
+Open [Sweety on localhost](http://127.0.0.1:3000).
+
+The example database credentials are for local use. Set `COOKIE_SECURE=true` when serving the app over HTTPS.
+
+## Demo account
+
+After applying the schema, run `npm run db:seed` against your local database. The script creates one demo account and adds sample readings for all three report periods using the computer’s local date. You can rerun it without changing existing readings.
+
+| Field | Demo credentials |
+| --- | --- |
+| Email | `demo@sweety.example` |
+| Password | `SweetyDemo2026!` |
+
+## Screenshots
+
+![Daily report showing four glucose readings and the report summary](docs/screenshots/daily-report.png)
+
+![Previous-month report showing the selected reporting range and summary](docs/screenshots/monthly-report.png)
+
+[Mobile reading form](docs/screenshots/mobile-reading-form.png)
+
+## Reports and validation
+
+- **Daily** includes the selected date and lists the readings in time-slot order.
+- **Month-to-date** includes the first day of the selected month through the selected date.
+- **Monthly** includes every day of the month immediately before the selected date. Selecting 15 October 2026 gives 1–30 September 2026.
+- Each report shows the highest, lowest, average, and count. The average is rounded to one decimal place. All values are in mg/dl.
+- If a day is full, the API returns the four-reading limit error. If the day still has room and the requested slot is occupied, the API names that slot. A PostgreSQL uniqueness constraint prevents a duplicate slot even if two requests arrive together.
+
+Passwords are hashed with bcrypt. Login uses an HttpOnly session cookie that expires after seven days. Signing out revokes that session. Each reading query uses the user ID from the authenticated session.
+
+## API
+
+All routes are under `/api`. Authenticated routes use the cookie issued by login. Failed requests return an `error` message and include a `field` for field-specific errors.
+
+| Method and path | Purpose |
+| --- | --- |
+| `POST /auth/register` | Create an account with `name`, `email`, and `password`. |
+| `POST /auth/login` | Start a session with `email` and `password`. |
+| `GET /auth/me` | Get the signed-in user. |
+| `POST /auth/logout` | End the current session. Send an empty JSON object. |
+| `POST /readings` | Create a reading with `date`, `slot`, and `value`. |
+| `PATCH /readings/:id` | Save a reading’s `date`, `slot`, and `value`. |
+| `DELETE /readings/:id` | Delete a reading. |
+| `GET /reports?period=daily&date=2026-10-15` | Fetch a daily, `month-to-date`, or `monthly` report. Period and date default to daily and today. |
+
+Send dates as `YYYY-MM-DD`. Slot numbers 1–4 map to Morning (fasting), After breakfast, After lunch, and After dinner. Values must be whole numbers from 40 through 600.
+
+## Tests
+
+Run `npm test` with `TEST_DATABASE_URL` set in `.env` or in the shell. The tests create and remove their own PostgreSQL schema. They cover password storage and session revocation, reading validation, simultaneous duplicate submissions, account isolation, editing and deleting, and report ranges and rounding.
+
+## Notes
+
+- **Assumptions.** A reading belongs to a calendar date and one of the four fixed slots. For the future-date check, today follows the browser’s time zone. Direct API callers can set `X-Time-Zone`, which defaults to UTC. The demo seed follows the computer’s local date.
+- **With more time.** I’d add a saved account time zone for users who travel, a password reset flow, and automated browser tests for signing in and editing readings.
