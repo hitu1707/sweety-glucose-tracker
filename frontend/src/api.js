@@ -1,7 +1,6 @@
-const timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
-
-export async function api(path, { method = 'GET', body, signal } = {}) {
-  const headers = { 'X-Time-Zone': timeZone };
+export async function api(path, { method = 'GET', body, signal, useLocalDate = false } = {}) {
+  const headers = {};
+  if (useLocalDate) headers['X-Time-Zone'] = new Intl.DateTimeFormat().resolvedOptions().timeZone;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
 
   const response = await fetch(`/api${path}`, {

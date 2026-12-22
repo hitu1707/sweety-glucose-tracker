@@ -3,11 +3,11 @@ import { Activity, ArrowRight, CalendarDays, CheckCircle2, Droplet } from 'lucid
 import { api } from './api.js';
 import { Brand, ErrorMessage } from './ui.jsx';
 
-export default function AuthScreen({ onSignIn }) {
+export default function AuthScreen({ onSignIn, initialNotice }) {
   const [registering, setRegistering] = useState(false);
   const [fields, setFields] = useState({ name: '', email: '', password: '' });
   const [error, setError] = useState(null);
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState(initialNotice);
   const [busy, setBusy] = useState(false);
 
   function field(name) {
@@ -28,15 +28,16 @@ export default function AuthScreen({ onSignIn }) {
   async function submit(event) {
     event.preventDefault();
     const form = event.currentTarget;
+    setFields((current) => ({ ...current, password: '' }));
     setBusy(true);
     setError(null);
     setNotice('');
     try {
       if (registering) {
-        const { user } = await api('/auth/register', { method: 'POST', body: fields });
-        setFields({ name: '', email: user.email, password: '' });
+        await api('/auth/register', { method: 'POST', body: fields });
+        setFields({ name: '', email: fields.email.trim(), password: '' });
         setRegistering(false);
-        setNotice('Account created. Log in to start tracking.');
+        setNotice('Continue to log in with your email and password.');
       } else {
         const { user } = await api('/auth/login', {
           method: 'POST', body: { email: fields.email, password: fields.password },

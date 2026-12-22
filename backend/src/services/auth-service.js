@@ -18,6 +18,11 @@ function credentials(body) {
   return { email, password };
 }
 
+function isComparablePassword(password) {
+  return typeof password === 'string' && password.length > 0 &&
+    Buffer.byteLength(password) <= 72 && !password.includes('\0');
+}
+
 export function createAuthService(accounts) {
   return {
     async register(body) {
@@ -35,16 +40,13 @@ export function createAuthService(accounts) {
       }
 
       const passwordHash = await bcrypt.hash(password, bcryptCost);
-      const user = await accounts.insertUser({ name, email, passwordHash });
-      if (!user) throw new ServiceError('conflict', 'An account already uses this email.', 'email');
-      return user;
+      await accounts.insertUser({ name, email, passwordHash });
     },
 
     async login(body, previousToken) {
       const { email, password } = credentials(body);
       const invalidLogin = new ServiceError('unauthorized', 'Email or password is incorrect.');
-      if (!email || email.length > 254 || email.includes('\0') || !password ||
-          Buffer.byteLength(password) > 72 || password.includes('\0')) {
+      if (!email || email.length > 254 || email.includes('\0') || !isComparablePassword(password)) {
         throw invalidLogin;
       }
 
@@ -60,7 +62,7 @@ export function createAuthService(accounts) {
         expiresInSeconds: sessionSeconds,
       });
       return {
-        user: { id: account.id, name: account.name, email: account.email },
+        user: { name: account.name },
         token,
         expiresInSeconds: sessionSeconds,
       };
@@ -76,6 +78,20 @@ export function createAuthService(accounts) {
       const user = hash && await accounts.findSessionUser(hash);
       if (!user) throw new ServiceError('unauthorized', 'Please log in to continue.');
       return user;
+    },
+
+    async deleteAccount(userId, password) {
+      if (!isComparablePassword(password)) {
+        throw new ServiceError('invalid_input', 'Enter your current password.', 'password');
+      }
+      const passwordHash = await accounts.findPasswordHash(userId);
+      if (!passwordHash) throw new ServiceError('unauthorized', 'Please log in to continue.');
+      if (!await bcrypt.compare(password, passwordHash)) {
+        throw new ServiceError('forbidden', 'Current password is incorrect.', 'password');
+      }
+      if (!await accounts.deleteUser(userId)) {
+        throw new ServiceError('unauthorized', 'Please log in to continue.');
+      }
     },
   };
 }

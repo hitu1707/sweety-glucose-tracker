@@ -110,9 +110,10 @@ All routes are under `/api`. Authenticated routes use the cookie issued by login
 
 | Method and path | Purpose |
 | --- | --- |
-| `POST /auth/register` | Create an account with `name`, `email`, and `password`. |
+| `POST /auth/register` | Accept `name`, `email`, and `password` and return 204. A previously registered email receives the same response. |
 | `POST /auth/login` | Start a session with `email` and `password`. |
-| `GET /auth/me` | Get the signed-in user. |
+| `GET /auth/me` | Get the signed-in user's display name. |
+| `DELETE /auth/me` | Confirm the current `password`, then delete the signed-in account, its readings, and all its sessions. |
 | `POST /auth/logout` | End the current session. Send an empty JSON object. |
 | `POST /readings` | Create a reading with `date`, `slot`, and `value`. |
 | `PATCH /readings/:id` | Save a reading’s `date`, `slot`, and `value`. |
@@ -121,13 +122,21 @@ All routes are under `/api`. Authenticated routes use the cookie issued by login
 
 Send dates as `YYYY-MM-DD`. Slot numbers 1–4 map to Morning (fasting), After breakfast, After lunch, and After dinner. Values must be whole numbers from 40 through 600.
 
+The API identifies readings with public UUIDs. Apply the schema before running the updated app against an existing database to assign UUIDs to saved readings. Docker Compose applies the schema on app startup.
+
 ## Tests
 
-Run `npm test` with `TEST_DATABASE_URL` set in `.env` or in the shell. The tests create and remove their own PostgreSQL schema. They cover password storage and session revocation, reading validation, simultaneous duplicate submissions, account isolation, editing and deleting, and report ranges and rounding.
+Run `npm test` with `TEST_DATABASE_URL` set in `.env` or in the shell. The tests create and remove their own PostgreSQL schema. They cover password storage and session revocation, reading validation, simultaneous duplicate submissions, account isolation, report ranges and rounding, and account deletion.
+
+## Privacy and account deletion
+
+To erase your account, select **Delete account** below the report and confirm your current password. Sweety deletes the account, readings, and active sessions from PostgreSQL.
+
+The complete inventory covers collection points, storage, external transfers, response fields, and infrastructure limits. [Personal data audit](docs/privacy-audit.md)
 
 ## Secrets and deployment
 
-Use the deployment environment or a secrets manager for database credentials. The Vite build exposes zero custom environment variables to the browser. Keep `.env` files local, and set `COOKIE_SECURE=true` when serving the app over HTTPS.
+Use the deployment environment or a secrets manager for database credentials. The Vite build exposes zero custom environment variables to the browser. Keep `.env` files local and serve the deployed app over HTTPS. Session cookies always have `Secure`, `HttpOnly`, and `SameSite=Strict`. For local HTTP, use a browser that supports Secure cookies on loopback or serve the app over HTTPS.
 
 **Rotate any previously hardcoded secrets immediately.** The earlier local PostgreSQL password, connection strings and demo credentials remain visible in Git history. Rotate any database password that reused the old value. Disable or reset any account that used the old demo password and revoke its sessions. [GitHub credential rotation guidance](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository)
 

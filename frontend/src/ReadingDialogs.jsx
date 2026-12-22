@@ -31,7 +31,7 @@ export function ReadingDialog({ defaults, onClose, onSaved, onSignOut }) {
     setBusy(true);
     try {
       const result = await api(reading ? `/readings/${reading.id}` : '/readings', {
-        method: reading ? 'PATCH' : 'POST', body: fields,
+        method: reading ? 'PATCH' : 'POST', body: fields, useLocalDate: true,
       });
       onSaved(result.reading);
     } catch (error) {

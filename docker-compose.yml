@@ -1,6 +1,7 @@
 services:
   db:
     image: postgres:17-alpine
+    command: ['postgres', '-c', 'log_min_messages=fatal', '-c', 'log_min_error_statement=panic', '-c', 'log_error_verbosity=terse']
     environment:
       POSTGRES_USER: '${POSTGRES_USER:-sweety}'
       POSTGRES_PASSWORD: '${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}'
@@ -25,7 +26,6 @@ services:
       PGDATABASE: '${POSTGRES_DB:-sweety}'
       DEMO_EMAIL: '${DEMO_EMAIL:-}'
       DEMO_PASSWORD: '${DEMO_PASSWORD:-}'
-      COOKIE_SECURE: '${COOKIE_SECURE:-false}'
     ports:
       - '127.0.0.1:${PORT:-3000}:3000'
     depends_on:

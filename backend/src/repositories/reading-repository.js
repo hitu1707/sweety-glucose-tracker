@@ -1,18 +1,18 @@
 import { withTransaction } from './database.js';
 
-const readingColumns = "id, to_char(reading_date, 'YYYY-MM-DD') AS date, slot, value";
+const readingColumns = "public_id AS id, to_char(reading_date, 'YYYY-MM-DD') AS date, slot, value";
 
 function userReadingWrites(client, userId) {
   return {
     async exists(id) {
-      const { rowCount } = await client.query('SELECT id FROM readings WHERE user_id = $1 AND id = $2', [userId, id]);
+      const { rowCount } = await client.query('SELECT 1 FROM readings WHERE user_id = $1 AND public_id = $2', [userId, id]);
       return rowCount > 0;
     },
 
     async findSlotsForDate(date, excludingId) {
       const { rows } = await client.query(
         `SELECT slot FROM readings
-         WHERE user_id = $1 AND reading_date = $2 AND id IS DISTINCT FROM $3`,
+         WHERE user_id = $1 AND reading_date = $2 AND public_id IS DISTINCT FROM $3`,
         [userId, date, excludingId],
       );
       return rows.map(({ slot }) => slot);
@@ -30,14 +30,14 @@ function userReadingWrites(client, userId) {
     async update(id, { date, slot, value }) {
       const { rows: [reading] } = await client.query(
         `UPDATE readings SET reading_date = $2, slot = $3, value = $4
-         WHERE user_id = $1 AND id = $5 RETURNING ${readingColumns}`,
+         WHERE user_id = $1 AND public_id = $5 RETURNING ${readingColumns}`,
         [userId, date, slot, value, id],
       );
       return reading;
     },
 
     async remove(id) {
-      const { rowCount } = await client.query('DELETE FROM readings WHERE user_id = $1 AND id = $2', [userId, id]);
+      const { rowCount } = await client.query('DELETE FROM readings WHERE user_id = $1 AND public_id = $2', [userId, id]);
       return rowCount > 0;
     },
   };
@@ -61,7 +61,7 @@ export function createReadingRepository(db) {
         `SELECT count(*)::integer AS count, max(value) AS highest, min(value) AS lowest,
                 round(avg(value), 1)::float AS average,
                 CASE WHEN $4::boolean THEN coalesce(json_agg(
-                  json_build_object('id', id, 'date', to_char(reading_date, 'YYYY-MM-DD'), 'slot', slot, 'value', value)
+                  json_build_object('id', public_id, 'date', to_char(reading_date, 'YYYY-MM-DD'), 'slot', slot, 'value', value)
                   ORDER BY slot
                 ), '[]'::json) END AS readings
          FROM readings WHERE user_id = $1 AND reading_date BETWEEN $2 AND $3`,

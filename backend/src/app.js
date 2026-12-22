@@ -13,21 +13,21 @@ import { ServiceError } from './services/service-error.js';
 const serviceStatus = {
   invalid_input: 400,
   unauthorized: 401,
+  forbidden: 403,
   not_found: 404,
   conflict: 409,
 };
 
-export function createApp({ db, secureCookies = false, clock = () => new Date() }) {
+export function createApp({ db, clock = () => new Date() }) {
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet({
-    contentSecurityPolicy: { directives: { upgradeInsecureRequests: secureCookies ? [] : null } },
-    strictTransportSecurity: secureCookies ? undefined : false,
+    contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } },
   }));
 
   const auth = createAuthService(createAuthRepository(db));
   const readings = createReadingService(createReadingRepository(db), clock);
-  const authController = createAuthController(auth, secureCookies);
+  const authController = createAuthController(auth);
 
   const api = express.Router();
   api.use((req, res, next) => {
@@ -46,7 +46,10 @@ export function createApp({ db, secureCookies = false, clock = () => new Date() 
   app.use(express.static(fileURLToPath(new URL('../../frontend/dist/', import.meta.url))));
 
   app.use((error, req, res, next) => {
-    if (res.headersSent) return next(error);
+    if (res.headersSent) {
+      console.error('API response interrupted.');
+      return res.destroy();
+    }
     if (error instanceof ServiceError) {
       return res.status(serviceStatus[error.code]).json({ error: error.message, field: error.field });
     }

@@ -8,6 +8,12 @@ export default function App() {
   const [user, setUser] = useState(undefined);
   const [error, setError] = useState(null);
   const [attempt, setAttempt] = useState(0);
+  const [signOutNotice, setSignOutNotice] = useState('');
+
+  function signOut(notice = '') {
+    setSignOutNotice(notice);
+    setUser(null);
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -38,6 +44,6 @@ export default function App() {
   }
 
   return user
-    ? <Dashboard user={user} onSignOut={() => setUser(null)} />
-    : <AuthScreen onSignIn={setUser} />;
+    ? <Dashboard user={user} onSignOut={signOut} />
+    : <AuthScreen onSignIn={setUser} initialNotice={signOutNotice} />;
 }

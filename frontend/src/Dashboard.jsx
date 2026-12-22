@@ -7,6 +7,7 @@ import { calendarDate, slots } from '../../shared/readings.js';
 import { api } from './api.js';
 import { Brand, ErrorMessage } from './ui.jsx';
 import { DeleteReadingDialog, ReadingDialog } from './ReadingDialogs.jsx';
+import DeleteAccountDialog from './DeleteAccountDialog.jsx';
 
 const periods = [
   { id: 'daily', label: 'Daily' },
@@ -41,7 +42,7 @@ function useReport(date, period, revision, onSignOut) {
   useEffect(() => {
     const controller = new AbortController();
     const query = new URLSearchParams({ date, period });
-    api(`/reports?${query}`, { signal: controller.signal })
+    api(`/reports?${query}`, { signal: controller.signal, useLocalDate: true })
       .then((report) => setResult({ key, report }))
       .catch((error) => {
         if (controller.signal.aborted) return;
@@ -239,9 +240,16 @@ export default function Dashboard({ user, onSignOut }) {
             {period !== 'daily' && report.stats.count === 0 && <div className="log-panel"><EmptyReadings /></div>}
           </>
         )}
+        <footer className="account-actions">
+          <button className="text-button account-delete" onClick={() => setDialog({ deletingAccount: true })}>
+            Delete account
+          </button>
+        </footer>
       </main>
 
-      {dialog?.deleting ? (
+      {dialog?.deletingAccount ? (
+        <DeleteAccountDialog onClose={() => setDialog(null)} onSignOut={onSignOut} />
+      ) : dialog?.deleting ? (
         <DeleteReadingDialog reading={dialog.reading} onDeleted={deleted} onClose={() => setDialog(null)} onSignOut={onSignOut} />
       ) : dialog && (
         <ReadingDialog defaults={dialog} onSaved={saved} onClose={() => setDialog(null)} onSignOut={onSignOut} />

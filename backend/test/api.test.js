@@ -36,7 +36,9 @@ async function request(method, path, { body, cookie, timeZone = 'UTC' } = {}) {
 }
 
 async function makeAccount(name, email) {
-  assert.equal((await request('POST', '/auth/register', { body: { name, email, password } })).status, 201);
+  const registration = await request('POST', '/auth/register', { body: { name, email, password } });
+  assert.equal(registration.status, 204);
+  assert.equal(registration.json, undefined);
   const response = await request('POST', '/auth/login', { body: { email, password } });
   assert.equal(response.status, 200);
   return response.setCookie.split(';')[0];
@@ -85,13 +87,15 @@ test('registration hashes the password, login normalizes email, and logout revok
   const duplicate = await request('POST', '/auth/register', {
     body: { name: 'Another Alex', email: ' ALEX@example.com ', password },
   });
-  assert.equal(duplicate.status, 409);
+  assert.equal(duplicate.status, 204);
+  assert.equal(duplicate.json, undefined);
   assert.equal((await request('POST', '/auth/login', { body: { email: account.email, password: randomUUID() } })).status, 401);
   const login = await request('POST', '/auth/login', { body: { email: ' ALEX@example.com ', password } });
   assert.equal(login.status, 200);
-  assert.deepEqual(login.json, { user: { id: account.id, name: account.name, email: account.email } });
+  assert.deepEqual(login.json, { user: { name: account.name } });
   assert.match(login.setCookie, /HttpOnly/);
   assert.match(login.setCookie, /SameSite=Strict/);
+  assert.match(login.setCookie, /; Secure(?:;|$)/);
 
   const firstCookie = login.setCookie.split(';')[0];
   const renewed = await request('POST', '/auth/login', { cookie: firstCookie, body: { email: account.email, password } });
@@ -99,7 +103,7 @@ test('registration hashes the password, login normalizes email, and logout revok
   assert.equal((await request('GET', '/auth/me', { cookie: firstCookie })).status, 401);
 
   const cookie = renewed.setCookie.split(';')[0];
-  assert.equal((await request('GET', '/auth/me', { cookie })).status, 200);
+  assert.deepEqual((await request('GET', '/auth/me', { cookie })).json, { user: { name: account.name } });
   assert.equal((await request('POST', '/auth/logout', { cookie, body: {} })).status, 204);
   assert.equal((await request('GET', '/auth/me', { cookie })).status, 401);
 });
@@ -159,10 +163,14 @@ test('reading edits, deletes and reports stay scoped to the signed-in user', asy
   const date = '2026-10-15';
   assert.equal((await report(undefined, 'daily')).status, 401);
   const { json: { reading } } = await add(alex, date, 1, 123);
+  assert.match(reading.id, /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/);
+  assert.deepEqual(reading, { id: reading.id, date, slot: 1, value: 123 });
   assert.equal((await add(sam, date, 1, 80)).status, 201);
 
   const path = `/readings/${reading.id}`;
   const changes = { date: '2026-10-14', slot: 2, value: 125 };
+  const { rows: [{ id: internalId }] } = await db.query('SELECT id FROM readings WHERE public_id = $1', [reading.id]);
+  assert.equal((await request('PATCH', `/readings/${internalId}`, { cookie: alex, body: changes })).status, 404);
   assert.equal((await request('PATCH', path, { cookie: sam, body: changes })).status, 404);
   assert.equal((await request('DELETE', path, { cookie: sam })).status, 404);
   assert.deepEqual((await report(sam, 'daily')).json.readings.map(({ value }) => value), [80]);
@@ -198,4 +206,56 @@ test('date ranges are inclusive and averages round to one decimal', async () => 
   assert.deepEqual(monthly.stats, { count: 2, highest: 134, lowest: 99, average: 116.5 });
   assert.deepEqual((await report(alex, 'monthly', '2026-01-01')).json.range, { start: '2025-12-01', end: '2025-12-31' });
   assert.deepEqual((await report(alex, 'monthly', '2024-03-05')).json.range, { start: '2024-02-01', end: '2024-02-29' });
+});
+
+test('password-confirmed account deletion removes only that account, its readings, and all its sessions', async () => {
+  const email = `delete-${randomUUID()}@example.test`;
+  const cookie = await makeAccount('Deletion test', email);
+  const secondLogin = await request('POST', '/auth/login', { body: { email, password } });
+  const secondCookie = secondLogin.setCookie.split(';')[0];
+  const { rows: [{ id }] } = await db.query('SELECT id FROM users WHERE email = $1', [email]);
+  const date = '2026-10-15';
+  await add(cookie, date, 1, 110);
+  await add(sam, date, 1, 91);
+
+  assert.equal((await request('DELETE', '/auth/me', { body: { password } })).status, 401);
+  const denied = await request('DELETE', '/auth/me', { cookie, body: { password: randomUUID() } });
+  assert.equal(denied.status, 403);
+  assert.equal((await report(cookie, 'daily')).json.stats.count, 1);
+
+  const { rows: [{ id: otherUserId }] } = await db.query('SELECT id FROM users WHERE email = $1', ['sam@example.com']);
+  const deleted = await request('DELETE', '/auth/me', { cookie, body: { password, userId: otherUserId } });
+  assert.equal(deleted.status, 204);
+  assert.match(deleted.setCookie, /^sweety_session=;/);
+  assert.match(deleted.setCookie, /; Secure(?:;|$)/);
+  assert.equal((await request('GET', '/auth/me', { cookie })).status, 401);
+  assert.equal((await report(secondCookie, 'daily')).status, 401);
+  assert.equal((await request('POST', '/auth/login', { body: { email, password } })).status, 401);
+  assert.deepEqual((await report(sam, 'daily')).json.readings.map(({ value }) => value), [91]);
+
+  const { rows: [remaining] } = await db.query(
+    `SELECT EXISTS (SELECT 1 FROM users WHERE id = $1) AS account,
+            EXISTS (SELECT 1 FROM sessions WHERE user_id = $1) AS sessions,
+            EXISTS (SELECT 1 FROM readings WHERE user_id = $1) AS readings`,
+    [id],
+  );
+  assert.deepEqual(remaining, { account: false, sessions: false, readings: false });
+});
+
+test('the schema upgrades existing readings with stable public references', async () => {
+  const migration = await readFile(new URL('../src/schema.sql', import.meta.url), 'utf8');
+  await db.query('ALTER TABLE readings DROP COLUMN public_id');
+  const { rows: [{ id }] } = await db.query(
+    `INSERT INTO readings (user_id, reading_date, slot, value)
+     SELECT id, '2026-10-15', 1, 108 FROM users WHERE email = $1 RETURNING id`,
+    ['alex@example.com'],
+  );
+
+  await db.query(migration);
+  const first = (await report(alex, 'daily')).json.readings[0];
+  assert.notEqual(first.id, id);
+  assert.equal(first.value, 108);
+
+  await db.query(migration);
+  assert.deepEqual((await report(alex, 'daily')).json.readings, [first]);
 });

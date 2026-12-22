@@ -31,9 +31,10 @@ function validateReading(body, today) {
 }
 
 function readingId(value) {
-  const id = Number(value);
-  if (!/^[1-9]\d*$/.test(value) || id > 2147483647) throw readingNotFound();
-  return id;
+  if (typeof value !== 'string' || !/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(value)) {
+    throw readingNotFound();
+  }
+  return value;
 }
 
 function reportRange(date, period) {

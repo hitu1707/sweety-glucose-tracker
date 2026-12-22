@@ -1,17 +1,16 @@
 export function createAuthRepository(db) {
   return {
     async insertUser({ name, email, passwordHash }) {
-      const { rows: [user] } = await db.query(
+      await db.query(
         `INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3)
-         ON CONFLICT (email) DO NOTHING RETURNING id, name, email`,
+         ON CONFLICT (email) DO NOTHING`,
         [name, email, passwordHash],
       );
-      return user;
     },
 
     async findUserByEmail(email) {
       const { rows: [user] } = await db.query(
-        'SELECT id, name, email, password_hash AS "passwordHash" FROM users WHERE email = $1',
+        'SELECT id, name, password_hash AS "passwordHash" FROM users WHERE email = $1',
         [email],
       );
       return user;
@@ -34,12 +33,22 @@ export function createAuthRepository(db) {
 
     async findSessionUser(tokenHash) {
       const { rows: [user] } = await db.query(
-        `SELECT users.id, users.name, users.email
+        `SELECT users.id, users.name
          FROM sessions JOIN users ON users.id = sessions.user_id
          WHERE sessions.token_hash = $1 AND sessions.expires_at > now()`,
         [tokenHash],
       );
       return user;
+    },
+
+    async findPasswordHash(userId) {
+      const { rows: [user] } = await db.query('SELECT password_hash FROM users WHERE id = $1', [userId]);
+      return user?.password_hash;
+    },
+
+    async deleteUser(userId) {
+      const { rowCount } = await db.query('DELETE FROM users WHERE id = $1', [userId]);
+      return rowCount > 0;
     },
   };
 }

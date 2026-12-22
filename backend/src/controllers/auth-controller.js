@@ -1,15 +1,23 @@
+import { createHmac, randomBytes } from 'node:crypto';
 import { Router } from 'express';
-import { rateLimit } from 'express-rate-limit';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 
 const sessionCookie = 'sweety_session';
 
-export function createAuthController(auth, secureCookies) {
+export function createAuthController(auth) {
   const router = Router();
-  const cookieOptions = { httpOnly: true, secure: secureCookies, sameSite: 'strict', path: '/api' };
+  const cookieOptions = { httpOnly: true, secure: true, sameSite: 'strict', path: '/api' };
+  const rateLimitKey = randomBytes(32);
   const limitCredentials = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 30,
-    standardHeaders: 'draft-8',
+    keyGenerator: (req) => createHmac('sha256', rateLimitKey)
+      .update(ipKeyGenerator(req.ip ?? 'unknown')).digest('hex'),
+    logger: {
+      error: () => console.error('Authentication rate limiter error.'),
+      warn: () => console.warn('Authentication rate limiter warning.'),
+    },
+    standardHeaders: 'draft-7',
     legacyHeaders: false,
     message: { error: 'Too many attempts. Please try again in 15 minutes.' },
   });
@@ -20,14 +28,14 @@ export function createAuthController(auth, secureCookies) {
   }
 
   router.post('/register', limitCredentials, async (req, res) => {
-    const user = await auth.register(req.body);
-    res.status(201).json({ user });
+    await auth.register(req.body);
+    res.status(204).end();
   });
 
   router.post('/login', limitCredentials, async (req, res) => {
     const { user, token, expiresInSeconds } = await auth.login(req.body, req.cookies[sessionCookie]);
     res.cookie(sessionCookie, token, { ...cookieOptions, maxAge: expiresInSeconds * 1000 });
-    res.json({ user });
+    res.json({ user: { name: user.name } });
   });
 
   router.post('/logout', async (req, res) => {
@@ -35,6 +43,12 @@ export function createAuthController(auth, secureCookies) {
     res.clearCookie(sessionCookie, cookieOptions).status(204).end();
   });
 
-  router.get('/me', requireUser, (req, res) => res.json({ user: req.user }));
+  router.get('/me', requireUser, (req, res) => res.json({ user: { name: req.user.name } }));
+
+  router.delete('/me', requireUser, limitCredentials, async (req, res) => {
+    if (!req.is('application/json')) return res.status(415).json({ error: 'Send this request as JSON.' });
+    await auth.deleteAccount(req.user.id, req.body?.password);
+    res.clearCookie(sessionCookie, cookieOptions).status(204).end();
+  });
   return { router, requireUser };
 }
