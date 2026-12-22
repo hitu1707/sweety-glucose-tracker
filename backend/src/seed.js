@@ -1,5 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { calendarDate } from '../../shared/readings.js';
+import { ConfigError } from './config.js';
+import { logFailure } from './http-errors.js';
 import { createPool, withTransaction } from './repositories/database.js';
 import { isValidEmail, isValidNewPassword, normalizeEmail } from './services/credentials.js';
 
@@ -49,9 +51,13 @@ try {
     );
     return rowCount;
   });
-  console.log(`Demo account is ready. Added ${added} sample readings.`);
+  console.info(`Demo account is ready. Added ${added} sample readings.`);
 } catch (error) {
-  console.error(error instanceof SeedError ? error.message : 'Could not seed demo data. Check the database settings and permissions.');
+  if (error instanceof SeedError || error instanceof ConfigError) console.error(error.message);
+  else {
+    console.error('Could not seed demo data. Check the database settings and permissions.');
+    logFailure('seed_failed', error);
+  }
   process.exitCode = 1;
 } finally {
   await db?.end();

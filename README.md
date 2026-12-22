@@ -106,7 +106,7 @@ Passwords are hashed with bcrypt. Login uses an HttpOnly session cookie that exp
 
 ## API
 
-All routes are under `/api`. Authenticated routes use the cookie issued by login. Failed requests return an `error` message and include a `field` for field-specific errors.
+All routes are under `/api`. Authenticated routes use the cookie issued by login. Failed requests return an `error` message and a `correlationId`. Field-specific errors also include `field`. Every response has an `X-Correlation-ID` header.
 
 | Method and path | Purpose |
 | --- | --- |
@@ -141,6 +141,18 @@ Use the deployment environment or a secrets manager for database credentials. Th
 **Rotate any previously hardcoded secrets immediately.** The earlier local PostgreSQL password, connection strings and demo credentials remain visible in Git history. Rotate any database password that reused the old value. Disable or reset any account that used the old demo password and revoke its sessions. [GitHub credential rotation guidance](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository)
 
 An existing Docker volume retains its PostgreSQL role password. Change the password in PostgreSQL, for example with `\password` in `psql`, and update `POSTGRES_PASSWORD` and any local connection strings that use it. The Compose password initializes new database volumes. [PostgreSQL Docker image documentation](https://hub.docker.com/_/postgres)
+
+### Production setup
+
+The included Compose file is a local development stack. For deployment, use the production Dockerfile or run the built app with `NODE_ENV=production` behind your HTTPS ingress. The server defaults to production when `NODE_ENV` is unset.
+
+- Set `APP_ORIGIN` to the exact HTTPS origin where Sweety's frontend is served. The API accepts browser requests from that origin.
+- Set `DATABASE_URL` to the production PostgreSQL URL with an explicit database, username, and password. Use a database hostname matching its certificate. Sweety requires verified TLS and accepts an optional PEM CA certificate in `DATABASE_CA` for a privately signed database certificate. The URL can omit `sslmode` or use `require` or `verify-full`. [node-postgres TLS documentation](https://node-postgres.com/features/ssl)
+- Keep PostgreSQL on a private network accessible only to the app and authorized operators. The development Compose file binds PostgreSQL to host loopback.
+- If you use a reverse proxy, set `TRUSTED_PROXIES` to its exact IP addresses or CIDRs. Configure the ingress to control forwarded headers. Rate limits are per IP and process, so deployments with multiple app replicas need a shared limit at the ingress. [Express proxy guidance](https://expressjs.com/en/guide/behind-proxies/)
+- Run `npm run db:migrate` before a manual deployment. The production container runs the migration before it starts the API.
+
+Login allows five attempts per IP per minute. Signup and account deletion share a separate limit of 30 attempts per IP per 15 minutes. Password reset and OTP endpoints are outside the current app.
 
 ## Notes
 

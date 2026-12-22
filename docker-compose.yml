@@ -19,6 +19,7 @@ services:
   app:
     build: .
     environment:
+      NODE_ENV: development
       PGHOST: db
       PGPORT: '5432'
       PGUSER: '${POSTGRES_USER:-sweety}'

@@ -32,6 +32,7 @@ async function request(method, path, { body, cookie, timeZone = 'UTC' } = {}) {
     status: response.status,
     json: response.status === 204 ? undefined : await response.json(),
     setCookie: response.headers.get('set-cookie'),
+    correlationId: response.headers.get('x-correlation-id'),
   };
 }
 
@@ -52,18 +53,26 @@ function report(cookie, period, date = '2026-10-15') {
   return request('GET', `/reports?period=${period}&date=${date}`, { cookie });
 }
 
-before(async () => {
-  await admin.query(`CREATE SCHEMA ${schema}`);
-  await db.query(await readFile(new URL('../src/schema.sql', import.meta.url), 'utf8'));
+async function startApp() {
   const app = createApp({ db, clock: () => new Date('2026-10-15T23:30:00Z') });
   server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   baseUrl = `http://127.0.0.1:${server.address().port}`;
+}
+
+before(async () => {
+  await admin.query(`CREATE SCHEMA ${schema}`);
+  await db.query(await readFile(new URL('../src/schema.sql', import.meta.url), 'utf8'));
+  await startApp();
   alex = await makeAccount('Alex Rao', 'Alex@example.com');
   sam = await makeAccount('Sam Chen', 'sam@example.com');
 });
 
-beforeEach(() => db.query('DELETE FROM readings'));
+beforeEach(async () => {
+  await new Promise((resolve) => server.close(resolve));
+  await startApp();
+  await db.query('DELETE FROM readings');
+});
 
 after(async () => {
   try {
@@ -119,7 +128,7 @@ test('reading validation covers missing values, integer bounds, slots, and local
   for (const [value, message] of cases) {
     const result = await add(alex, '2026-10-15', 1, value);
     assert.equal(result.status, 400);
-    assert.deepEqual(result.json, { error: message, field: 'value' });
+    assert.deepEqual(result.json, { error: message, field: 'value', correlationId: result.correlationId });
   }
 
   assert.equal((await add(alex, '2026-10-15', 5, 100)).json.field, 'slot');

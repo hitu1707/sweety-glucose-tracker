@@ -1,9 +1,12 @@
+import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import helmet from 'helmet';
 import { createAuthController } from './controllers/auth-controller.js';
 import { createReadingController } from './controllers/reading-controller.js';
+import { logFailure, sendError } from './http-errors.js';
+import { restrictOrigin } from './origin.js';
 import { createAuthRepository } from './repositories/auth-repository.js';
 import { createReadingRepository } from './repositories/reading-repository.js';
 import { createAuthService } from './services/auth-service.js';
@@ -18,11 +21,23 @@ const serviceStatus = {
   conflict: 409,
 };
 
-export function createApp({ db, clock = () => new Date() }) {
+export function createApp({ db, appOrigin, trustedProxies = [], clock = () => new Date() }) {
   const app = express();
+  app.set('env', process.env.NODE_ENV || 'production');
   app.disable('x-powered-by');
+  if (trustedProxies.length) app.set('trust proxy', trustedProxies);
+  app.use((req, res, next) => {
+    req.correlationId = randomUUID();
+    res.set('X-Correlation-ID', req.correlationId);
+    next();
+  });
   app.use(helmet({
-    contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } },
+    xContentTypeOptions: true,
+    xFrameOptions: { action: 'deny' },
+    strictTransportSecurity: { maxAge: 31_536_000, includeSubDomains: false },
+    contentSecurityPolicy: {
+      directives: { scriptSrc: ["'self'"], frameAncestors: ["'none'"], upgradeInsecureRequests: null },
+    },
   }));
 
   const auth = createAuthService(createAuthRepository(db));
@@ -32,32 +47,38 @@ export function createApp({ db, clock = () => new Date() }) {
   const api = express.Router();
   api.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');
+    next();
+  });
+  api.use(restrictOrigin(appOrigin));
+  api.use((req, res, next) => {
     // HTML forms from other origins cannot submit JSON or make PATCH/DELETE requests.
     if (['POST', 'PATCH'].includes(req.method) && !req.is('application/json')) {
-      return res.status(415).json({ error: 'Send this request as JSON.' });
+      return sendError(req, res, 415, 'Send this request as JSON.');
     }
     next();
   });
   api.use(express.json({ limit: '16kb' }), cookieParser());
   api.use('/auth', authController.router);
   api.use(authController.requireUser, createReadingController(readings));
-  api.use((req, res) => res.status(404).json({ error: 'Endpoint not found.' }));
+  api.use((req, res) => sendError(req, res, 404, 'Endpoint not found.'));
   app.use('/api', api);
   app.use(express.static(fileURLToPath(new URL('../../frontend/dist/', import.meta.url))));
+  app.use((req, res) => sendError(req, res, 404, 'Page not found.'));
 
   app.use((error, req, res, next) => {
     if (res.headersSent) {
-      console.error('API response interrupted.');
+      logFailure('response_interrupted', error, req);
       return res.destroy();
     }
     if (error instanceof ServiceError) {
-      return res.status(serviceStatus[error.code]).json({ error: error.message, field: error.field });
+      return sendError(req, res, serviceStatus[error.code], error.message, error.field);
     }
-    if (error.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON.' });
-    if (error.type === 'entity.too.large') return res.status(413).json({ error: 'Request is too large.' });
-    if (error.status === 400) return res.status(400).json({ error: 'Invalid request.' });
-    console.error('Unhandled API request error.');
-    return res.status(500).json({ error: 'Something went wrong. Please try again.' });
+    if (error.type === 'entity.parse.failed') return sendError(req, res, 400, 'Invalid JSON.');
+    if (error.type === 'entity.too.large') return sendError(req, res, 413, 'Request is too large.');
+    if (error.status === 400) return sendError(req, res, 400, 'Invalid request.');
+    if (error.status === 415) return sendError(req, res, 415, 'Unsupported request format.');
+    logFailure('request_failed', error, req);
+    return sendError(req, res, 500, 'Something went wrong. Please try again.');
   });
   return app;
 }

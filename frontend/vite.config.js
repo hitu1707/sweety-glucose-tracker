@@ -15,7 +15,7 @@ function privateDevLogger() {
 }
 
 export default defineConfig(({ mode, command }) => {
-  const { PORT = '3000' } = loadEnv(mode, workspaceDir, 'PORT');
+  const { PORT = '3000' } = command === 'serve' ? loadEnv(mode, workspaceDir, 'PORT') : {};
   return {
     envDir: false,
     envPrefix: [],

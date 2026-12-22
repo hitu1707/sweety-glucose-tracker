@@ -19,6 +19,7 @@ export async function api(path, { method = 'GET', body, signal, useLocalDate = f
     throw Object.assign(new Error(result?.error ?? 'Could not reach Sweety. Please try again.'), {
       status: response.status,
       field: result?.field,
+      correlationId: result?.correlationId ?? response.headers.get('X-Correlation-ID'),
     });
   }
   return result;

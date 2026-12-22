@@ -1,12 +1,8 @@
 import pg from 'pg';
+import { readDatabaseConfig } from '../config.js';
 
 export function createPool() {
-  const { DATABASE_URL, PGHOST, PGDATABASE, PGUSER, PGPASSWORD } = process.env;
-  if (!DATABASE_URL && !(PGHOST && PGDATABASE && PGUSER && PGPASSWORD)) {
-    throw new Error('Set DATABASE_URL or the PostgreSQL environment variables before starting Sweety.');
-  }
-
-  const pool = new pg.Pool(DATABASE_URL ? { connectionString: DATABASE_URL } : undefined);
+  const pool = new pg.Pool(readDatabaseConfig());
   pool.on('error', () => console.error('Database connection lost.'));
   return pool;
 }

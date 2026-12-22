@@ -14,7 +14,10 @@ export function ErrorMessage({ error, id }) {
   return error && (
     <div className="alert alert-error" role="alert" id={id}>
       <AlertCircle size={17} aria-hidden="true" />
-      <span>{error.message}</span>
+      <span>
+        {error.message}
+        {error.status >= 500 && error.correlationId && <small className="error-reference">Reference {error.correlationId}</small>}
+      </span>
     </div>
   );
 }

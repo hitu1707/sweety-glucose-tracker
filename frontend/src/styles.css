@@ -245,6 +245,7 @@ svg { flex-shrink: 0; }
 .account-name { overflow: hidden; max-width: 200px; font-size: 14px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .account-actions { display: flex; justify-content: flex-end; margin-top: 24px; }
 .account-delete { color: #a92548; font-size: 14px; }
+.error-reference { display: block; margin-top: 4px; overflow-wrap: anywhere; }
 .sign-out { flex-shrink: 0; margin-left: 5px; }
 
 .avatar {

@@ -1,24 +1,27 @@
+import { once } from 'node:events';
 import { createApp } from './app.js';
+import { ConfigError, readServerConfig } from './config.js';
+import { logFailure } from './http-errors.js';
 import { checkDatabase, createPool } from './repositories/database.js';
 
-const port = Number(process.env.PORT || 3000);
-const host = process.env.HOST || '127.0.0.1';
 let db;
 
 try {
   db = createPool();
+  const { host, port, appOrigin, trustedProxies } = readServerConfig();
   await checkDatabase(db);
-} catch {
-  console.error('Could not open the Sweety database. Check the database settings and run npm run db:migrate.');
-  await db?.end();
-  process.exitCode = 1;
-}
-
-if (!process.exitCode) {
-  const server = createApp({ db }).listen(port, host, () => {
-    console.log(`Sweety is listening at http://${host}:${port}`);
-  });
+  const server = createApp({ db, appOrigin, trustedProxies }).listen(port, host);
+  await once(server, 'listening');
+  console.info(`Sweety is listening on ${host}:${port}.`);
   for (const signal of ['SIGINT', 'SIGTERM']) {
     process.once(signal, () => server.close(() => db.end()));
   }
+} catch (error) {
+  if (error instanceof ConfigError) console.error(error.message);
+  else {
+    console.error('Could not start Sweety. Check the bind address, database connectivity, and schema.');
+    logFailure('startup_failed', error);
+  }
+  await db?.end();
+  process.exitCode = 1;
 }
