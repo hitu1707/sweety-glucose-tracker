@@ -2,13 +2,24 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 
-const envDir = fileURLToPath(new URL('../', import.meta.url));
+const frontendDir = fileURLToPath(new URL('./', import.meta.url));
+const workspaceDir = fileURLToPath(new URL('../', import.meta.url));
 
 export default defineConfig(({ mode }) => {
-  const { PORT = '3000' } = loadEnv(mode, envDir, 'PORT');
+  const { PORT = '3000' } = loadEnv(mode, workspaceDir, 'PORT');
   return {
-    envDir,
+    envDir: false,
+    envPrefix: [],
     plugins: [react()],
-    server: { proxy: { '/api': `http://127.0.0.1:${PORT}` } },
+    server: {
+      fs: {
+        allow: [
+          frontendDir,
+          fileURLToPath(new URL('../shared/', import.meta.url)),
+          fileURLToPath(new URL('../node_modules/', import.meta.url)),
+        ],
+      },
+      proxy: { '/api': `http://127.0.0.1:${PORT}` },
+    },
   };
 });

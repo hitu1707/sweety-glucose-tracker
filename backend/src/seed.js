@@ -1,12 +1,20 @@
 import bcrypt from 'bcryptjs';
 import { calendarDate } from '../../shared/readings.js';
 import { createPool, withTransaction } from './repositories/database.js';
+import { isValidEmail, isValidNewPassword, normalizeEmail } from './services/credentials.js';
 
-const demoEmail = 'demo@sweety.example';
-const demoPassword = 'SweetyDemo2026!';
-const db = createPool();
+class SeedError extends Error {}
 
+let db;
 try {
+  const demoEmail = normalizeEmail(process.env.DEMO_EMAIL);
+  const demoPassword = process.env.DEMO_PASSWORD;
+
+  if (!isValidEmail(demoEmail) || !isValidNewPassword(demoPassword)) {
+    throw new SeedError('Set DEMO_EMAIL to a valid email and DEMO_PASSWORD to at least 8 characters and at most 72 bytes.');
+  }
+
+  db = createPool();
   const passwordHash = await bcrypt.hash(demoPassword, 10);
   const added = await withTransaction(db, async (client) => {
     await client.query(
@@ -20,7 +28,7 @@ try {
       [demoEmail],
     );
     if (!await bcrypt.compare(demoPassword, account.password_hash)) {
-      throw new Error('The demo email is already used by another account. Use a fresh local database to load demo data.');
+      throw new SeedError('The demo email belongs to an existing account with a different password. Choose an unused demo email.');
     }
 
     const { rowCount } = await client.query(
@@ -41,7 +49,10 @@ try {
     );
     return rowCount;
   });
-  console.log(`Demo account ${demoEmail} is ready. Added ${added} sample readings.`);
+  console.log(`Demo account is ready. Added ${added} sample readings.`);
+} catch (error) {
+  console.error(error instanceof SeedError ? error.message : 'Could not seed demo data. Check the database settings and permissions.');
+  process.exitCode = 1;
 } finally {
-  await db.end();
+  await db?.end();
 }

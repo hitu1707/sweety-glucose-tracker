@@ -1,11 +1,14 @@
 import pg from 'pg';
 
 export function createPool() {
-  if (!process.env.DATABASE_URL) {
-    throw new Error('Set DATABASE_URL in .env before starting Sweety.');
+  const { DATABASE_URL, PGHOST, PGDATABASE, PGUSER, PGPASSWORD } = process.env;
+  if (!DATABASE_URL && !(PGHOST && PGDATABASE && PGUSER && PGPASSWORD)) {
+    throw new Error('Set DATABASE_URL or the PostgreSQL environment variables before starting Sweety.');
   }
 
-  return new pg.Pool({ connectionString: process.env.DATABASE_URL });
+  const pool = new pg.Pool(DATABASE_URL ? { connectionString: DATABASE_URL } : undefined);
+  pool.on('error', () => console.error('Database connection lost.'));
+  return pool;
 }
 
 export async function checkDatabase(db) {

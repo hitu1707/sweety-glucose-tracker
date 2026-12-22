@@ -2,9 +2,9 @@ services:
   db:
     image: postgres:17-alpine
     environment:
-      POSTGRES_USER: sweety
-      POSTGRES_PASSWORD: sweety_dev
-      POSTGRES_DB: sweety
+      POSTGRES_USER: '${POSTGRES_USER:-sweety}'
+      POSTGRES_PASSWORD: '${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}'
+      POSTGRES_DB: '${POSTGRES_DB:-sweety}'
     ports:
       - '127.0.0.1:5432:5432'
     volumes:
@@ -18,7 +18,13 @@ services:
   app:
     build: .
     environment:
-      DATABASE_URL: postgres://sweety:sweety_dev@db:5432/sweety
+      PGHOST: db
+      PGPORT: '5432'
+      PGUSER: '${POSTGRES_USER:-sweety}'
+      PGPASSWORD: '${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}'
+      PGDATABASE: '${POSTGRES_DB:-sweety}'
+      DEMO_EMAIL: '${DEMO_EMAIL:-}'
+      DEMO_PASSWORD: '${DEMO_PASSWORD:-}'
       COOKIE_SECURE: '${COOKIE_SECURE:-false}'
     ports:
       - '127.0.0.1:${PORT:-3000}:3000'

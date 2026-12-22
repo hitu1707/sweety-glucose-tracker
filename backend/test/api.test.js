@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { after, before, beforeEach, test } from 'node:test';
@@ -13,7 +13,7 @@ if (!connectionString) throw new Error('Set TEST_DATABASE_URL to run the Postgre
 const schema = `sweety_test_${randomUUID().replaceAll('-', '')}`;
 const admin = new pg.Pool({ connectionString });
 const db = new pg.Pool({ connectionString, options: `-c search_path=${schema}` });
-const password = 'sweety-example-pass';
+const password = randomBytes(24).toString('base64url');
 let server;
 let baseUrl;
 let alex;
@@ -86,10 +86,10 @@ test('registration hashes the password, login normalizes email, and logout revok
     body: { name: 'Another Alex', email: ' ALEX@example.com ', password },
   });
   assert.equal(duplicate.status, 409);
-  assert.equal((await request('POST', '/auth/login', { body: { email: account.email, password: 'incorrect' } })).status, 401);
+  assert.equal((await request('POST', '/auth/login', { body: { email: account.email, password: randomUUID() } })).status, 401);
   const login = await request('POST', '/auth/login', { body: { email: ' ALEX@example.com ', password } });
   assert.equal(login.status, 200);
-  assert.deepEqual(login.json.user, { id: account.id, name: account.name, email: account.email });
+  assert.deepEqual(login.json, { user: { id: account.id, name: account.name, email: account.email } });
   assert.match(login.setCookie, /HttpOnly/);
   assert.match(login.setCookie, /SameSite=Strict/);
 

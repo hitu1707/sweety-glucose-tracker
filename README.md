@@ -33,7 +33,7 @@ cd sweety-glucose-tracker
 
 ## Run with Docker Compose
 
-With Docker running, start PostgreSQL and build the app from the repository root.
+Copy `.env.example` to `.env` and set a unique `POSTGRES_PASSWORD`. With Docker running, start PostgreSQL and build the app from the repository root.
 
 ```sh
 docker compose up -d --build --wait
@@ -41,7 +41,7 @@ docker compose up -d --build --wait
 
 Open [Sweety on localhost](http://127.0.0.1:3000). The app waits for PostgreSQL and applies the schema on startup. Set `PORT` in the root `.env` to choose a different host port.
 
-To load the optional demo account, run `docker compose exec app npm run db:seed`. Use `docker compose down` to stop the stack. Readings are kept in the `sweety-data` volume.
+To load the optional demo account, set `DEMO_EMAIL` and `DEMO_PASSWORD` in `.env` before starting Compose, then run `docker compose exec app npm run db:seed`. Use `docker compose down` to stop the stack. Readings are kept in the `sweety-data` volume.
 
 ## Run locally with Node.js
 
@@ -50,10 +50,9 @@ You’ll need Node.js 22.12+ on the 22.x line or Node.js 24+, and a PostgreSQL d
 ```powershell
 npm ci
 Copy-Item .env.example .env
-docker compose up -d --wait db
 ```
 
-On macOS or Linux, use `cp .env.example .env`. If you already have PostgreSQL, create a database and set `DATABASE_URL` and `TEST_DATABASE_URL` in `.env` for that instance. The database role needs permission to create the app tables and the isolated test schema.
+On macOS or Linux, use `cp .env.example .env`. For a Compose database, set `POSTGRES_PASSWORD` in `.env` and run `docker compose up -d --wait db`. For the host-run API and tests, set `DATABASE_URL` and `TEST_DATABASE_URL` in `.env` to your PostgreSQL connection strings. The database role needs permission to create the app tables and the isolated test schema.
 
 Once PostgreSQL is ready, apply the schema.
 
@@ -83,16 +82,9 @@ npm start
 
 Open [Sweety on localhost](http://127.0.0.1:3000).
 
-The example database credentials are for local use. Set `COOKIE_SECURE=true` when serving the app over HTTPS.
-
 ## Demo account
 
-After applying the schema, run `npm run db:seed` against your local database. The script creates one demo account and adds sample readings for all three report periods using the local date of the machine or container running it. You can rerun it without changing existing readings.
-
-| Field | Demo credentials |
-| --- | --- |
-| Email | `demo@sweety.example` |
-| Password | `SweetyDemo2026!` |
+Set `DEMO_EMAIL` and a unique `DEMO_PASSWORD` in your local `.env`. After applying the schema, run `npm run db:seed` against your local database. The script creates a demo account with the credentials you supplied and adds sample readings for all three report periods. You can rerun it without changing existing readings.
 
 ## Screenshots
 
@@ -132,6 +124,14 @@ Send dates as `YYYY-MM-DD`. Slot numbers 1–4 map to Morning (fasting), After b
 ## Tests
 
 Run `npm test` with `TEST_DATABASE_URL` set in `.env` or in the shell. The tests create and remove their own PostgreSQL schema. They cover password storage and session revocation, reading validation, simultaneous duplicate submissions, account isolation, editing and deleting, and report ranges and rounding.
+
+## Secrets and deployment
+
+Use the deployment environment or a secrets manager for database credentials. The Vite build exposes zero custom environment variables to the browser. Keep `.env` files local, and set `COOKIE_SECURE=true` when serving the app over HTTPS.
+
+**Rotate any previously hardcoded secrets immediately.** The earlier local PostgreSQL password, connection strings and demo credentials remain visible in Git history. Rotate any database password that reused the old value. Disable or reset any account that used the old demo password and revoke its sessions. [GitHub credential rotation guidance](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository)
+
+An existing Docker volume retains its PostgreSQL role password. Change the password in PostgreSQL, for example with `\password` in `psql`, and update `POSTGRES_PASSWORD` and any local connection strings that use it. The Compose password initializes new database volumes. [PostgreSQL Docker image documentation](https://hub.docker.com/_/postgres)
 
 ## Notes
 

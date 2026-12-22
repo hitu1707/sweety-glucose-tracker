@@ -6,14 +6,14 @@ const host = process.env.HOST || '127.0.0.1';
 const secureCookies = process.env.COOKIE_SECURE === undefined
   ? process.env.NODE_ENV === 'production'
   : process.env.COOKIE_SECURE === 'true';
-const db = createPool();
+let db;
 
-db.on('error', (error) => console.error('Database connection lost.', error.code ?? error.name));
 try {
+  db = createPool();
   await checkDatabase(db);
-} catch (error) {
-  console.error('Could not open the Sweety database. Check DATABASE_URL and run npm run db:migrate.');
-  await db.end();
+} catch {
+  console.error('Could not open the Sweety database. Check the database settings and run npm run db:migrate.');
+  await db?.end();
   process.exitCode = 1;
 }
 

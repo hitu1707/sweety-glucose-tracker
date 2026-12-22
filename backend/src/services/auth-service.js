@@ -1,10 +1,11 @@
 import { createHash, randomBytes } from 'node:crypto';
 import bcrypt from 'bcryptjs';
+import { isValidEmail, isValidNewPassword, normalizeEmail } from './credentials.js';
 import { ServiceError } from './service-error.js';
 
 const sessionSeconds = 7 * 24 * 60 * 60;
 const bcryptCost = 10;
-const dummyHash = bcrypt.hash('unused password for missing accounts', bcryptCost);
+const dummyHash = bcrypt.hash(randomBytes(32).toString('base64url'), bcryptCost);
 
 function sessionHash(token) {
   if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
@@ -12,7 +13,7 @@ function sessionHash(token) {
 }
 
 function credentials(body) {
-  const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const email = normalizeEmail(body?.email);
   const password = typeof body?.password === 'string' ? body.password : '';
   return { email, password };
 }
@@ -26,10 +27,10 @@ export function createAuthService(accounts) {
       if (!name || name.length > 100 || name.includes('\0')) {
         throw new ServiceError('invalid_input', 'Enter a name between 1 and 100 characters.', 'name');
       }
-      if (email.length > 254 || !/^[^\s@\0]+@[^\s@\0]+\.[^\s@\0]+$/.test(email)) {
+      if (!isValidEmail(email)) {
         throw new ServiceError('invalid_input', 'Enter a valid email address.', 'email');
       }
-      if ([...password].length < 8 || Buffer.byteLength(password) > 72 || password.includes('\0')) {
+      if (!isValidNewPassword(password)) {
         throw new ServiceError('invalid_input', 'Use at least 8 characters and at most 72 bytes for your password.', 'password');
       }
 
