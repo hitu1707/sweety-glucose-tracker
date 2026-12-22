@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { calendarDate, slots } from '../shared/readings.js';
+import { calendarDate, slots } from '../../shared/readings.js';
 import { api } from './api.js';
 import { Dialog, ErrorMessage } from './ui.jsx';
 

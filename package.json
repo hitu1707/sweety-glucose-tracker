@@ -4,29 +4,14 @@
   "private": true,
   "type": "module",
   "engines": { "node": "^22.12.0 || >=24.0.0" },
+  "workspaces": ["frontend", "backend"],
   "scripts": {
-    "dev:api": "node --env-file-if-exists=.env --watch server/index.js",
-    "dev": "vite",
-    "db:migrate": "node --env-file-if-exists=.env server/migrate.js",
-    "db:seed": "node --env-file-if-exists=.env server/seed.js",
-    "build": "vite build",
-    "start": "node --env-file-if-exists=.env server/index.js",
-    "test": "node --env-file-if-exists=.env --test"
-  },
-  "dependencies": {
-    "@fontsource-variable/dm-sans": "^5.2.8",
-    "bcryptjs": "^3.0.3",
-    "cookie-parser": "^1.4.7",
-    "express": "^5.2.1",
-    "express-rate-limit": "^8.3.2",
-    "helmet": "^8.1.0",
-    "lucide-react": "^0.563.0",
-    "pg": "^8.16.3",
-    "react": "^19.2.3",
-    "react-dom": "^19.2.3"
-  },
-  "devDependencies": {
-    "@vitejs/plugin-react": "^5.1.2",
-    "vite": "^7.3.1"
+    "dev:api": "npm run dev --workspace @sweety/backend",
+    "dev": "npm run dev --workspace @sweety/frontend --",
+    "db:migrate": "npm run db:migrate --workspace @sweety/backend",
+    "db:seed": "npm run db:seed --workspace @sweety/backend",
+    "build": "npm run build --workspace @sweety/frontend --",
+    "start": "npm run start --workspace @sweety/backend",
+    "test": "npm run test --workspace @sweety/backend --"
   }
 }

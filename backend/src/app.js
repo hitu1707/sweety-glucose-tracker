@@ -28,7 +28,7 @@ export function createApp({ db, secureCookies = false, clock = () => new Date() 
   api.use(requireUser(db), readingRoutes(db, clock));
   api.use((req, res) => res.status(404).json({ error: 'Endpoint not found.' }));
   app.use('/api', api);
-  app.use(express.static(fileURLToPath(new URL('../dist/', import.meta.url))));
+  app.use(express.static(fileURLToPath(new URL('../../frontend/dist/', import.meta.url))));
 
   app.use((error, req, res, next) => {
     if (res.headersSent) return next(error);

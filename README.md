@@ -2,6 +2,16 @@
 
 Sweety is a blood glucose log built with React, Express, and PostgreSQL. Create an account, log in, and record one reading per time slot for up to four readings a day. The dashboard shows daily, month-to-date, and previous-month reports for the selected date.
 
+## Project layout
+
+| Folder | Contents |
+| --- | --- |
+| [`frontend/`](frontend/) | React dashboard, account screens, and Vite configuration. |
+| [`backend/`](backend/) | Express API, PostgreSQL schema, demo seed, and integration tests. |
+| [`shared/`](shared/) | Time slots and calendar-date utilities used by both apps. |
+
+The frontend and backend have their own `package.json` files. Install both from the repository root with `npm ci`. They share the root `.env` file.
+
 ## Run locally
 
 You’ll need Node.js 22.12+ on the 22.x line or Node.js 24+, and a PostgreSQL database. The included Docker Compose service starts PostgreSQL 17 on `127.0.0.1:5432`.
@@ -27,7 +37,7 @@ npm run db:migrate
 
 ### Run the server and client separately
 
-Run each command in a separate terminal from the project directory.
+Run each command in a separate terminal from the repository root.
 
 | Terminal | Command | Default URL |
 | --- | --- | --- |
@@ -38,7 +48,7 @@ Open the URL printed by Vite. Vite proxies API requests to the Express port in `
 
 ### Run the built app
 
-Express can also serve the built React client and API from one address.
+Express can also serve the built React client from `frontend/dist/` alongside the API.
 
 ```sh
 npm run build

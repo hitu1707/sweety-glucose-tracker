@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import { calendarDate } from '../shared/readings.js';
+import { calendarDate } from '../../shared/readings.js';
 import { createPool } from './database.js';
 
 const demoEmail = 'demo@sweety.example';

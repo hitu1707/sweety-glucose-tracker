@@ -3,7 +3,7 @@ import {
   Activity, ArrowDownRight, ArrowUpRight, CalendarDays, CheckCircle2, ClipboardList,
   Coffee, Droplets, LogOut, Moon, Pencil, Plus, Sun, Trash2, Utensils,
 } from 'lucide-react';
-import { calendarDate, slots } from '../shared/readings.js';
+import { calendarDate, slots } from '../../shared/readings.js';
 import { api } from './api.js';
 import { Brand, ErrorMessage } from './ui.jsx';
 import { DeleteReadingDialog, ReadingDialog } from './ReadingDialogs.jsx';

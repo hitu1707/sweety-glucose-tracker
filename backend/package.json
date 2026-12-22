@@ -1,0 +1,21 @@
+{
+  "name": "@sweety/backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file-if-exists=../.env --watch src/index.js",
+    "start": "node --env-file-if-exists=../.env src/index.js",
+    "db:migrate": "node --env-file-if-exists=../.env src/migrate.js",
+    "db:seed": "node --env-file-if-exists=../.env src/seed.js",
+    "test": "node --env-file-if-exists=../.env --test"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
+    "express": "^5.2.1",
+    "express-rate-limit": "^8.3.2",
+    "helmet": "^8.1.0",
+    "pg": "^8.16.3"
+  }
+}

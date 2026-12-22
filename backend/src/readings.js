@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { calendarDate, slots } from '../shared/readings.js';
+import { calendarDate, slots } from '../../shared/readings.js';
 import { HttpError } from './http-error.js';
 
 const readingColumns = "id, to_char(reading_date, 'YYYY-MM-DD') AS date, slot, value";

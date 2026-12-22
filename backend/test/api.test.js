@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { after, before, beforeEach, test } from 'node:test';
 import bcrypt from 'bcryptjs';
 import pg from 'pg';
-import { createApp } from '../server/app.js';
+import { createApp } from '../src/app.js';
 
 const connectionString = process.env.TEST_DATABASE_URL;
 if (!connectionString) throw new Error('Set TEST_DATABASE_URL to run the PostgreSQL integration tests.');
@@ -52,7 +52,7 @@ function report(cookie, period, date = '2026-10-15') {
 
 before(async () => {
   await admin.query(`CREATE SCHEMA ${schema}`);
-  await db.query(await readFile(new URL('../server/schema.sql', import.meta.url), 'utf8'));
+  await db.query(await readFile(new URL('../src/schema.sql', import.meta.url), 'utf8'));
   const app = createApp({ db, clock: () => new Date('2026-10-15T23:30:00Z') });
   server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
