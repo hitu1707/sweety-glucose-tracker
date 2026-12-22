@@ -1,0 +1,9 @@
+.git
+.pg-dev
+.sf
+docs
+test-results
+**/node_modules
+**/dist
+**/.env
+**/.env.*

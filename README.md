@@ -10,21 +10,35 @@ Sweety is a blood glucose log built with React, Express, and PostgreSQL. Create 
 | [`backend/`](backend/) | Express API, PostgreSQL schema, demo seed, and integration tests. |
 | [`shared/`](shared/) | Time slots and calendar-date utilities used by both apps. |
 
-The frontend and backend have their own `package.json` files. Install both from the repository root with `npm ci`. They share the root `.env` file.
+The frontend and backend have their own `package.json` files. For local Node.js development, install both from the repository root with `npm ci`. They share the root `.env` file.
 
-## Run locally
-
-You’ll need Node.js 22.12+ on the 22.x line or Node.js 24+, and a PostgreSQL database. The included Docker Compose service starts PostgreSQL 17 on `127.0.0.1:5432`.
+## Get the code
 
 ```sh
 git clone https://github.com/hitu1707/sweety-glucose-tracker.git
 cd sweety-glucose-tracker
 ```
 
+## Run with Docker Compose
+
+With Docker running, start PostgreSQL and build the app from the repository root.
+
+```sh
+docker compose up -d --build --wait
+```
+
+Open [Sweety on localhost](http://127.0.0.1:3000). The app waits for PostgreSQL and applies the schema on startup. Set `PORT` in the root `.env` to choose a different host port.
+
+To load the optional demo account, run `docker compose exec app npm run db:seed`. Use `docker compose down` to stop the stack. Readings are kept in the `sweety-data` volume.
+
+## Run locally with Node.js
+
+You’ll need Node.js 22.12+ on the 22.x line or Node.js 24+, and a PostgreSQL database. You can use Docker Compose to start PostgreSQL 17 on `127.0.0.1:5432`.
+
 ```powershell
 npm ci
 Copy-Item .env.example .env
-docker compose up -d db
+docker compose up -d --wait db
 ```
 
 On macOS or Linux, use `cp .env.example .env`. If you already have PostgreSQL, create a database and set `DATABASE_URL` and `TEST_DATABASE_URL` in `.env` for that instance. The database role needs permission to create the app tables and the isolated test schema.
@@ -61,7 +75,7 @@ The example database credentials are for local use. Set `COOKIE_SECURE=true` whe
 
 ## Demo account
 
-After applying the schema, run `npm run db:seed` against your local database. The script creates one demo account and adds sample readings for all three report periods using the computer’s local date. You can rerun it without changing existing readings.
+After applying the schema, run `npm run db:seed` against your local database. The script creates one demo account and adds sample readings for all three report periods using the local date of the machine or container running it. You can rerun it without changing existing readings.
 
 | Field | Demo credentials |
 | --- | --- |
@@ -109,5 +123,5 @@ Run `npm test` with `TEST_DATABASE_URL` set in `.env` or in the shell. The tests
 
 ## Notes
 
-- **Assumptions.** A reading belongs to a calendar date and one of the four fixed slots. For the future-date check, today follows the browser’s time zone. Direct API callers can set `X-Time-Zone`, which defaults to UTC. The demo seed follows the computer’s local date.
+- **Assumptions.** A reading belongs to a calendar date and one of the four fixed slots. For the future-date check, today follows the browser’s time zone. Direct API callers can set `X-Time-Zone`, which defaults to UTC. The demo seed uses the time zone of the environment running it.
 - **With more time.** I’d add a saved account time zone for users who travel, a password reset flow, and automated browser tests for signing in and editing readings.
