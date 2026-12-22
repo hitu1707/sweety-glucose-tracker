@@ -1,10 +1,15 @@
 import { sendError } from './http-errors.js';
 
+const readMethods = new Set(['GET', 'HEAD', 'OPTIONS']);
+
 export function restrictOrigin(appOrigin) {
   return (req, res, next) => {
     res.vary('Origin');
     const origin = req.get('Origin');
-    if (!origin) return next();
+    if (!origin) {
+      if (readMethods.has(req.method)) return next();
+      return sendError(req, res, 403, 'Request origin is required.');
+    }
 
     const sameOrigin = `${req.protocol}://${req.get('Host')}`;
     if (origin !== (appOrigin ?? sameOrigin)) {

@@ -108,6 +108,8 @@ Passwords are hashed with bcrypt. Login uses an HttpOnly session cookie that exp
 
 All routes are under `/api`. Authenticated routes use the cookie issued by login. Failed requests return an `error` message and a `correlationId`. Field-specific errors also include `field`. Every response has an `X-Correlation-ID` header.
 
+Requests that change state must send an `Origin` matching `APP_ORIGIN` in production or the app origin in local development. Browsers send this header automatically on the app's writes.
+
 | Method and path | Purpose |
 | --- | --- |
 | `POST /auth/register` | Accept `name`, `email`, and `password` and return 204. A previously registered email receives the same response. |
@@ -152,7 +154,9 @@ The included Compose file is a local development stack. For deployment, use the 
 - If you use a reverse proxy, set `TRUSTED_PROXIES` to its exact IP addresses or CIDRs. Configure the ingress to control forwarded headers. Rate limits are per IP and process, so deployments with multiple app replicas need a shared limit at the ingress. [Express proxy guidance](https://expressjs.com/en/guide/behind-proxies/)
 - Run `npm run db:migrate` before a manual deployment. The production container runs the migration before it starts the API.
 
-Login allows five attempts per IP per minute. Signup and account deletion share a separate limit of 30 attempts per IP per 15 minutes. Password reset and OTP endpoints are outside the current app.
+Login allows five attempts per IP per minute and at most ten failed or in-progress attempts per normalized email per 15 minutes. Signup and account deletion share a separate limit of 30 attempts per IP per 15 minutes. Account deletion also limits password checks per signed-in account. Password reset and OTP endpoints are outside the current app.
+
+The `__Host-sweety_session` cookie uses a versioned session token. Upgrading from the old cookie requires users to sign in again. [Critical-path security audit](docs/security-audit.md)
 
 ## Notes
 

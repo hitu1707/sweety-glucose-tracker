@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { after, before, beforeEach, test } from 'node:test';
@@ -21,6 +21,7 @@ let sam;
 
 async function request(method, path, { body, cookie, timeZone = 'UTC' } = {}) {
   const headers = { 'X-Time-Zone': timeZone };
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) headers.Origin = baseUrl;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (cookie) headers.Cookie = cookie;
   const response = await fetch(`${baseUrl}/api${path}`, {
@@ -102,6 +103,9 @@ test('registration hashes the password, login normalizes email, and logout revok
   const login = await request('POST', '/auth/login', { body: { email: ' ALEX@example.com ', password } });
   assert.equal(login.status, 200);
   assert.deepEqual(login.json, { user: { name: account.name } });
+  assert.match(login.setCookie, /^__Host-sweety_session=v2\./);
+  assert.match(login.setCookie, /; Path=\/;/);
+  assert.doesNotMatch(login.setCookie, /; Domain=/i);
   assert.match(login.setCookie, /HttpOnly/);
   assert.match(login.setCookie, /SameSite=Strict/);
   assert.match(login.setCookie, /; Secure(?:;|$)/);
@@ -171,7 +175,10 @@ test('concurrent duplicate posts create one row and a full day rejects a fifth r
 test('reading edits, deletes and reports stay scoped to the signed-in user', async () => {
   const date = '2026-10-15';
   assert.equal((await report(undefined, 'daily')).status, 401);
-  const { json: { reading } } = await add(alex, date, 1, 123);
+  const { rows: [{ id: samId }] } = await db.query('SELECT id FROM users WHERE email = $1', ['sam@example.com']);
+  const { json: { reading } } = await request('POST', '/readings', {
+    cookie: alex, body: { date, slot: 1, value: 123, userId: samId },
+  });
   assert.match(reading.id, /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/);
   assert.deepEqual(reading, { id: reading.id, date, slot: 1, value: 123 });
   assert.equal((await add(sam, date, 1, 80)).status, 201);
@@ -183,6 +190,8 @@ test('reading edits, deletes and reports stay scoped to the signed-in user', asy
   assert.equal((await request('PATCH', path, { cookie: sam, body: changes })).status, 404);
   assert.equal((await request('DELETE', path, { cookie: sam })).status, 404);
   assert.deepEqual((await report(sam, 'daily')).json.readings.map(({ value }) => value), [80]);
+  const scoped = await request('GET', `/reports?date=${date}&userId=${samId}`, { cookie: alex });
+  assert.deepEqual(scoped.json.readings, [reading]);
   assert.deepEqual((await report(sam, 'month-to-date')).json.stats, { count: 1, highest: 80, lowest: 80, average: 80 });
   assert.deepEqual((await request('PATCH', path, { cookie: alex, body: changes })).json.reading, { id: reading.id, ...changes });
   assert.equal((await report(alex, 'daily')).json.stats.count, 0);
@@ -235,7 +244,7 @@ test('password-confirmed account deletion removes only that account, its reading
   const { rows: [{ id: otherUserId }] } = await db.query('SELECT id FROM users WHERE email = $1', ['sam@example.com']);
   const deleted = await request('DELETE', '/auth/me', { cookie, body: { password, userId: otherUserId } });
   assert.equal(deleted.status, 204);
-  assert.match(deleted.setCookie, /^sweety_session=;/);
+  assert.match(deleted.setCookie, /^__Host-sweety_session=;/);
   assert.match(deleted.setCookie, /; Secure(?:;|$)/);
   assert.equal((await request('GET', '/auth/me', { cookie })).status, 401);
   assert.equal((await report(secondCookie, 'daily')).status, 401);
@@ -267,4 +276,23 @@ test('the schema upgrades existing readings with stable public references', asyn
 
   await db.query(migration);
   assert.deepEqual((await report(alex, 'daily')).json.readings, [first]);
+});
+
+test('protected account and reading routes reject missing and expired sessions', async () => {
+  const cookie = await makeAccount('Expiry test', `expiry-${randomUUID()}@example.test`);
+  const token = cookie.slice(cookie.indexOf('=') + 1);
+  const tokenHash = createHash('sha256').update(token).digest('hex');
+  const expiration = await db.query('UPDATE sessions SET expires_at = now() WHERE token_hash = $1', [tokenHash]);
+  assert.equal(expiration.rowCount, 1);
+
+  const reading = { date: '2026-10-15', slot: 1, value: 120 };
+  const path = `/readings/${randomUUID()}`;
+  for (const [method, route, body] of [
+    ['GET', '/auth/me'], ['DELETE', '/auth/me', { password }],
+    ['POST', '/readings', reading], ['PATCH', path, reading], ['DELETE', path],
+    ['GET', '/reports?date=2026-10-15'],
+  ]) {
+    assert.equal((await request(method, route, { body })).status, 401);
+    assert.equal((await request(method, route, { body, cookie })).status, 401);
+  }
 });

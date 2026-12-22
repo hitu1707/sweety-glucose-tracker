@@ -6,9 +6,11 @@ import { ServiceError } from './service-error.js';
 const sessionSeconds = 7 * 24 * 60 * 60;
 const bcryptCost = 10;
 const dummyHash = bcrypt.hash(randomBytes(32).toString('base64url'), bcryptCost);
+const sessionVersion = 'v2.';
 
 function sessionHash(token) {
-  if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+  if (typeof token !== 'string' || !token.startsWith(sessionVersion) ||
+      !/^[A-Za-z0-9_-]{43}$/.test(token.slice(sessionVersion.length))) return null;
   return createHash('sha256').update(token).digest('hex');
 }
 
@@ -54,7 +56,7 @@ export function createAuthService(accounts) {
       const valid = await bcrypt.compare(password, account?.passwordHash ?? await dummyHash);
       if (!account || !valid) throw invalidLogin;
 
-      const token = randomBytes(32).toString('base64url');
+      const token = `${sessionVersion}${randomBytes(32).toString('base64url')}`;
       await accounts.replaceSession({
         tokenHash: sessionHash(token),
         previousTokenHash: sessionHash(previousToken),
