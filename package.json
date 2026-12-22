@@ -8,6 +8,7 @@
     "dev:api": "node --env-file-if-exists=.env --watch server/index.js",
     "dev": "vite",
     "db:migrate": "node --env-file-if-exists=.env server/migrate.js",
+    "db:seed": "node --env-file-if-exists=.env server/seed.js",
     "build": "vite build",
     "start": "node --env-file-if-exists=.env server/index.js",
     "test": "node --env-file-if-exists=.env --test"
