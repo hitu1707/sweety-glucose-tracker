@@ -34,6 +34,8 @@ API responses omit account IDs, database reading IDs, email addresses, passwords
 
 There are no analytics, error tracking, payment, email delivery, AI, or other third-party runtime API integrations. React, the bundled font and icons, Express, bcrypt, and the PostgreSQL driver run in the browser or app environment without sending user data to their vendors. The browser sends account and health requests to the app's origin. During development, Vite forwards `/api` requests to the local backend. Express sends database fields and queries to the configured PostgreSQL instance. In Docker Compose it runs on the local Compose network and stores data in the `sweety-data` volume. A remotely hosted PostgreSQL instance would receive those database fields.
 
+The live demo runs on Vercel and uses a separate Neon PostgreSQL database. Vercel serves the frontend and runs the Express API, so browser requests pass through its HTTPS infrastructure. Neon receives the database fields described above over verified TLS. Local Docker records stay in the local volume.
+
 Application request, rate-limit, and development proxy errors use generic log messages. The bundled PostgreSQL service suppresses ordinary SQL errors and statement logging. Deployment infrastructure, managed databases, reverse proxies, and backups have separate controls. Review their access and retention settings before going live, including whether they log client IPs, query strings, request bodies, or database parameters. Use HTTPS for the browser connection. [Cookie security guidance](https://developer.mozilla.org/en-US/docs/Web/Security/Practical_implementation_guides/Cookies)
 
 ## Deletion

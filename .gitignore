@@ -7,3 +7,4 @@ dist/
 .pg-dev/
 /.sf/
 test-results/
+/.vercel/

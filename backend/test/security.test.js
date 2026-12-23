@@ -34,6 +34,15 @@ test('production requires database credentials and an HTTPS frontend origin', ()
   const options = readDatabaseConfig({ DATABASE_URL: databaseUrl.href });
   assert.deepEqual(options.ssl, { rejectUnauthorized: true, minVersion: 'TLSv1.2' });
   assert.equal(new URL(options.connectionString).searchParams.has('sslmode'), false);
+
+  const directUrl = new URL(databaseUrl);
+  directUrl.hostname = 'direct.example.test';
+  const directOptions = readDatabaseConfig({
+    DATABASE_URL: databaseUrl.href,
+    DATABASE_URL_UNPOOLED: directUrl.href,
+  });
+  assert.equal(new URL(directOptions.connectionString).hostname, directUrl.hostname);
+  assert.deepEqual(directOptions.ssl, options.ssl);
 });
 
 test('security headers and correlation IDs are present on successful and rejected requests', async (t) => {

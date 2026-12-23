@@ -2,6 +2,8 @@
 
 Sweety is a blood glucose log built with React, Express, and PostgreSQL. Create an account, log in, and record one reading per time slot for up to four readings a day. The dashboard shows daily, month-to-date, and previous-month reports for the selected date.
 
+[Open the live Sweety app](https://sweety-glucose-tracker-mauve.vercel.app)
+
 ## Project layout
 
 | Folder | Contents |
@@ -159,6 +161,12 @@ The API limits work to 240 requests per IP per minute before JSON parsing and 60
 API connections have a 10-second PostgreSQL statement timeout. The schema migration uses a separate pool. The server publishes the app shell and compiled `/assets` only.
 
 The `__Host-sweety_session` cookie uses a versioned session token. Upgrading from the old cookie requires users to sign in again. [Critical-path security audit](docs/security-audit.md)
+
+### Vercel deployment
+
+Link the repository root to the Vercel project and connect an empty PostgreSQL database to the deployment environment. Keep preview and production databases separate. Set `DATABASE_URL` in Vercel and supply `DATABASE_URL_UNPOOLED` if the provider gives you a direct connection alongside a pooled one. Sweety uses the direct connection to enforce its PostgreSQL statement timeout.
+
+Vercel builds the React site, applies the database schema, and mounts Express at `/api`. It supplies the HTTPS origin from the deployment domain. Set `APP_ORIGIN` explicitly when you need to override that domain. Run `vercel deploy` for a preview or `vercel deploy --prod` to publish to the production domain. [Vercel CLI deployment guide](https://vercel.com/docs/cli/deploying-from-cli)
 
 ## Notes
 

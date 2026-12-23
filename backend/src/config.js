@@ -58,10 +58,11 @@ export function readServerConfig(env = process.env) {
 
 export function readDatabaseConfig(env = process.env) {
   const production = isProduction(env);
-  const { DATABASE_URL, PGHOST, PGDATABASE, PGUSER, PGPASSWORD } = env;
+  const { PGHOST, PGDATABASE, PGUSER, PGPASSWORD } = env;
+  const databaseUrl = env.DATABASE_URL_UNPOOLED || env.DATABASE_URL;
   const connectionTimeoutMillis = 5000;
 
-  if (!DATABASE_URL) {
+  if (!databaseUrl) {
     if (production) throw new ConfigError('Set DATABASE_URL to an authenticated PostgreSQL URL for production.');
     if (!(PGHOST && PGDATABASE && PGUSER && PGPASSWORD)) {
       throw new ConfigError('Set DATABASE_URL or all of PGHOST, PGDATABASE, PGUSER, and PGPASSWORD.');
@@ -70,11 +71,11 @@ export function readDatabaseConfig(env = process.env) {
     return { host: PGHOST, database: PGDATABASE, user: PGUSER, password: PGPASSWORD, port, connectionTimeoutMillis };
   }
 
-  const url = parseUrl(DATABASE_URL, 'DATABASE_URL must be a valid PostgreSQL URL.');
+  const url = parseUrl(databaseUrl, 'DATABASE_URL must be a valid PostgreSQL URL.');
   if (!['postgres:', 'postgresql:'].includes(url.protocol) || !url.hostname) {
     throw new ConfigError('DATABASE_URL must be a valid PostgreSQL URL.');
   }
-  if (!production) return { connectionString: DATABASE_URL, connectionTimeoutMillis };
+  if (!production) return { connectionString: databaseUrl, connectionTimeoutMillis };
 
   if (!url.username || !url.password || url.pathname.length <= 1) {
     throw new ConfigError('Production DATABASE_URL must include the database name, username, and password.');

@@ -1,0 +1,6 @@
+.env*
+**/.env*
+.pg-dev/
+.sf/
+docs/
+test-results/
