@@ -4,6 +4,12 @@ Sweety is a blood glucose log built with React, Express, and PostgreSQL. Create 
 
 [Open the live Sweety app](https://sweety-glucose-tracker-mauve.vercel.app)
 
+## P99 investigation guide
+
+[Open the interactive Archify guide](https://sweety-p99-guide.vercel.app/) to see how to investigate an API latency spike. The jump from 80 ms to 600 ms is an illustrative scenario. Connection pool contention and cold starts are hypotheses to test.
+
+[![Preview of the Sweety P99 investigation workflow](docs/screenshots/p99-latency.png)](https://sweety-p99-guide.vercel.app/)
+
 ## Project layout
 
 | Folder | Contents |
